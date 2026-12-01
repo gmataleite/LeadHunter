@@ -78,6 +78,10 @@ public sealed class GeminiLeadAnalyzer : IGeminiLeadAnalyzer
             generationConfig = new
             {
                 temperature = 0.1,
+                thinkingConfig = new
+                {
+                    thinkingBudget = 0
+                },
                 responseMimeType = "application/json",
                 responseSchema = new
                 {
@@ -109,22 +113,54 @@ public sealed class GeminiLeadAnalyzer : IGeminiLeadAnalyzer
             }
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
-        {
-            Content = JsonContent.Create(payload, options: JsonOptions)
-        };
-        request.Headers.Add("x-goog-api-key", apiKey);
+        const int maxAttempts = 3;
+        HttpResponseMessage? response = null;
+        string rawBody = string.Empty;
 
-        using var response = await _httpClient.SendAsync(request, cancellationToken);
-        var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            throw new HttpRequestException(
-                $"Gemini API retornou HTTP {(int)response.StatusCode} ({response.ReasonPhrase}): {rawBody}",
-                inner: null,
-                statusCode: response.StatusCode);
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+            {
+                Content = JsonContent.Create(payload, options: JsonOptions)
+            };
+            request.Headers.Add("x-goog-api-key", apiKey);
+
+            try
+            {
+                response = await _httpClient.SendAsync(request, cancellationToken);
+                rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
+
+                var statusCode = (int)response.StatusCode;
+                if (response.IsSuccessStatusCode)
+                {
+                    break;
+                }
+
+                // Retry on rate limit (429) or transient server errors (5xx)
+                if ((statusCode == 429 || statusCode >= 500) && attempt < maxAttempts)
+                {
+                    response.Dispose();
+                    await Task.Delay(TimeSpan.FromSeconds(attempt * 3), cancellationToken);
+                    continue;
+                }
+
+                throw new HttpRequestException(
+                    $"Gemini API retornou HTTP {statusCode} ({response.ReasonPhrase}): {rawBody}",
+                    inner: null,
+                    statusCode: response.StatusCode);
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < maxAttempts)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(attempt * 3), cancellationToken);
+            }
         }
+
+        if (response is null)
+        {
+            throw new TimeoutException("Gemini API não respondeu dentro do tempo limite após 3 tentativas.");
+        }
+
+        using var finalResponse = response;
 
         var geminiResponse = JsonSerializer.Deserialize<GeminiApiResponse>(rawBody, JsonOptions);
         var jsonText = geminiResponse?.Candidates?.FirstOrDefault()?.Content?.Parts?.FirstOrDefault()?.Text;
@@ -161,7 +197,7 @@ public sealed class GeminiLeadAnalyzer : IGeminiLeadAnalyzer
             OutputTokens = outputTokens,
             TotalTokens = totalTokens,
             EstimatedCostUsd = Math.Round(estimatedCost, 6),
-            HttpStatusCode = (int)response.StatusCode,
+            HttpStatusCode = (int)finalResponse.StatusCode,
             ModelName = _options.Model
         };
     }

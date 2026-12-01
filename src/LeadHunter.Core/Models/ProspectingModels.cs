@@ -67,7 +67,7 @@ public sealed class GeminiAnalysisResult
     public int TotalTokens { get; init; }
     public decimal EstimatedCostUsd { get; init; }
     public int HttpStatusCode { get; init; }
-    public string ModelName { get; init; } = "gemini-2.5-flash";
+    public string ModelName { get; init; } = "gemini-3.8-flash";
 }
 
 public sealed class SheetsExportResult

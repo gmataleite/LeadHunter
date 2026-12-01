@@ -101,7 +101,7 @@ public static class DependencyInjection
 
         services.AddHttpClient<IGeminiLeadAnalyzer, GeminiLeadAnalyzer>(client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(45);
+            client.Timeout = TimeSpan.FromSeconds(90);
         });
 
         services.AddSingleton<IGoogleSheetsExporter, GoogleSheetsExporter>();
