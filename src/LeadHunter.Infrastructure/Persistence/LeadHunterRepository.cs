@@ -171,6 +171,52 @@ public sealed class LeadHunterRepository : ILeadHunterRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Lead>> GetAllValidLeadsWithMobileAsync(
+        int campaignId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Leads
+            .AsNoTracking()
+            .Where(l => l.CampaignId == campaignId &&
+                        l.EnrichmentStatus != EnrichmentStatus.DiscardedByNiche &&
+                        ((l.PrimaryPhone != null && l.PrimaryPhone != string.Empty) ||
+                         (l.MobilePhone != null && l.MobilePhone != string.Empty)))
+            .OrderBy(l => l.Tier)
+            .ThenByDescending(l => l.Rating)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Campaign>> GetPendingCampaignsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var pendingQuotaCampaignIds = await _dbContext.Leads
+            .AsNoTracking()
+            .Where(l => l.EnrichmentStatus == EnrichmentStatus.PendingQuota ||
+                        l.EnrichmentStatus == EnrichmentStatus.Pending)
+            .Select(l => l.CampaignId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var incompleteQueryCampaignIds = await _dbContext.QueryProgresses
+            .AsNoTracking()
+            .Where(q => !q.IsCompleted)
+            .Select(q => q.CampaignId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var candidateIds = pendingQuotaCampaignIds
+            .Union(incompleteQueryCampaignIds)
+            .ToHashSet();
+
+        return await _dbContext.Campaigns
+            .AsNoTracking()
+            .Where(c => c.Status == CampaignStatus.PausedByQuota ||
+                        c.Status == CampaignStatus.Created ||
+                        candidateIds.Contains(c.Id))
+            .OrderBy(c => c.Name)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Lead>> GetLeadsPendingQuotaAsync(
         int campaignId,
         CancellationToken cancellationToken = default)

@@ -1,6 +1,8 @@
 {
   "CampaignName": "dentistas-abc",
   "NicheDescription": "Clínicas odontológicas e dentistas independentes na região do ABC Paulista sem site próprio estruturado",
+  "AnalysisMode": "Deterministic",
+  "IncludeReviews": true,
   "SearchQueries": [
     "Dentista em Mauá SP",
     "Clínica odontológica em Santo André SP",
@@ -8,6 +10,41 @@
     "Odontologia em São Caetano do Sul SP",
     "Consultório odontológico em Diadema SP"
   ],
+  "AllowedPlaceTypes": [
+    "dentist",
+    "dental_clinic"
+  ],
+  "ExcludedPlaceTypes": [
+    "veterinary_care",
+    "hospital",
+    "university",
+    "school"
+  ],
+  "IncludeNicheKeywords": [
+    "odont",
+    "dentist",
+    "dental",
+    "implante",
+    "ortodont",
+    "endodont",
+    "sorriso",
+    "bucal",
+    "clareamento",
+    "canal"
+  ],
+  "ServiceKeywords": {
+    "clareamento": "Clareamento dental",
+    "implante": "Implante dentário",
+    "canal": "Tratamento de canal",
+    "limpeza": "Limpeza e profilaxia",
+    "aparelho": "Ortodontia",
+    "ortodont": "Ortodontia",
+    "alinhador": "Alinhadores",
+    "siso": "Extração de siso",
+    "protese": "Prótese dentária",
+    "lente": "Lentes de contato",
+    "harmonizacao": "Harmonização facial"
+  },
   "ExcludeKeywords": [
     "OdontoCompany",
     "Sorridents",

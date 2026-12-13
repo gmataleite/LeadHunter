@@ -1,14 +1,33 @@
+using LeadHunter.Core.Enums;
+
 namespace LeadHunter.Core.Configuration;
 
 public sealed class CampaignConfig
 {
     public string CampaignName { get; set; } = string.Empty;
     public string NicheDescription { get; set; } = string.Empty;
+    public string AnalysisMode { get; set; } = "Deterministic";
+    public bool IncludeReviews { get; set; } = true;
     public List<string> SearchQueries { get; set; } = [];
+    public List<string> IncludeNicheKeywords { get; set; } = [];
     public List<string> ExcludeKeywords { get; set; } = [];
+    public List<string> AllowedPlaceTypes { get; set; } = [];
+    public List<string> ExcludedPlaceTypes { get; set; } = [];
+    public Dictionary<string, string> ServiceKeywords { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int MaxFranchiseBranches { get; set; } = 3;
     public CampaignFilters Filters { get; set; } = new();
     public CampaignLimits Limits { get; set; } = new();
+
+    public AnalysisMode ResolveAnalysisMode(AnalysisMode? overrideMode = null)
+    {
+        if (overrideMode.HasValue)
+            return overrideMode.Value;
+
+        if (Enum.TryParse<AnalysisMode>(AnalysisMode, ignoreCase: true, out var parsed))
+            return parsed;
+
+        return Enums.AnalysisMode.Deterministic;
+    }
 
     public void Validate()
     {

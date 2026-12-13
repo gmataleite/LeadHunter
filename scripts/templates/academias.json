@@ -1,0 +1,92 @@
+{
+  "TemplateName": "academias",
+  "NicheDescription": "Academias independentes, estúdios de pilates, boxes de crossfit e escolas de lutas/artes marciais sem site próprio estruturado",
+  "QueryPatterns": [
+    "Academia de musculação em {city}",
+    "Estúdio de pilates em {city}",
+    "Box de crossfit em {city}",
+    "Academia de lutas e artes marciais em {city}"
+  ],
+  "AnalysisMode": "Deterministic",
+  "IncludeReviews": true,
+  "AllowedPlaceTypes": [
+    "gym",
+    "fitness_center",
+    "sports_club",
+    "athletic_field"
+  ],
+  "ExcludedPlaceTypes": [
+    "hospital",
+    "school",
+    "university",
+    "store",
+    "shopping_mall"
+  ],
+  "IncludeNicheKeywords": [
+    "academia",
+    "musculacao",
+    "pilates",
+    "crossfit",
+    "funcional",
+    "fitness",
+    "treino",
+    "luta",
+    "jiu-jitsu",
+    "jiu jitsu",
+    "muay thai",
+    "boxe",
+    "karate",
+    "judo",
+    "artes marciais",
+    "personal",
+    "ct ",
+    "box "
+  ],
+  "ExcludeKeywords": [
+    "Smart Fit",
+    "SmartFit",
+    "Bluefit",
+    "Panobianco",
+    "Bio Ritmo",
+    "Bodytech",
+    "Selfit",
+    "Skyfit",
+    "Ultra Academia",
+    "SESC",
+    "SESI",
+    "Prefeitura",
+    "Poliesportivo Municipal",
+    "Loja de Suplementos"
+  ],
+  "ServiceKeywords": {
+    "pilates": "Aulas de pilates",
+    "crossfit": "Treino de crossfit",
+    "musculacao": "Musculação",
+    "jiu": "Jiu-jitsu",
+    "muay": "Muay thai",
+    "boxe": "Aulas de boxe",
+    "luta": "Aulas de lutas",
+    "funcional": "Treino funcional",
+    "personal": "Personal trainer",
+    "equipamento": "Equipamentos e estrutura",
+    "aparelho": "Aparelhos de treino",
+    "professor": "Acompanhamento dos professores",
+    "instrutor": "Acompanhamento técnico",
+    "fisioterapia": "Pilates e fisioterapia",
+    "yoga": "Aulas de yoga",
+    "spinning": "Aulas de spinning",
+    "natacao": "Natação"
+  },
+  "MaxFranchiseBranches": 3,
+  "Filters": {
+    "MinRating": 4.0,
+    "MinReviews": 10,
+    "MaxReviews": 350,
+    "AllowHasWebsite": false
+  },
+  "Limits": {
+    "TargetValidLeads": 100,
+    "PreviewBatchSize": 5,
+    "MaxBudgetUsd": 0.80
+  }
+}

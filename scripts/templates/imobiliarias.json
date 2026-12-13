@@ -1,0 +1,75 @@
+{
+  "TemplateName": "imobiliarias",
+  "NicheDescription": "Imobiliárias locais e corretores de imóveis independentes sem site próprio estruturado",
+  "QueryPatterns": [
+    "Imobiliária em {city}",
+    "Corretor de imóveis em {city}",
+    "Negócios imobiliários em {city}"
+  ],
+  "AnalysisMode": "Deterministic",
+  "IncludeReviews": true,
+  "AllowedPlaceTypes": [
+    "real_estate_agency"
+  ],
+  "ExcludedPlaceTypes": [
+    "hotel",
+    "lodging",
+    "bank",
+    "local_government_office"
+  ],
+  "IncludeNicheKeywords": [
+    "imobiliari",
+    "imoveis",
+    "imovel",
+    "corretor",
+    "creci",
+    "locacao",
+    "aluguel",
+    "apartamento",
+    "casa",
+    "terreno",
+    "loteamento",
+    "financiamento"
+  ],
+  "ExcludeKeywords": [
+    "QuintoAndar",
+    "Lopes",
+    "RE/MAX",
+    "Remax",
+    "MRV",
+    "Cyrela",
+    "Tenda",
+    "Direcional",
+    "Cartório",
+    "Prefeitura",
+    "Caixa Econômica",
+    "Condomínio"
+  ],
+  "ServiceKeywords": {
+    "aluguel": "Locação de imóvel",
+    "locacao": "Locação de imóvel",
+    "compra": "Compra de imóvel",
+    "venda": "Venda de imóvel",
+    "financiamento": "Financiamento imobiliário",
+    "apartamento": "Compra de apartamento",
+    "casa": "Compra de casa",
+    "vistoria": "Vistoria e entrega",
+    "documentacao": "Documentação imobiliária",
+    "contrato": "Gestão de contrato",
+    "administracao": "Administração de imóveis",
+    "avaliacao": "Avaliação de imóvel",
+    "negociacao": "Negociação imobiliária"
+  },
+  "MaxFranchiseBranches": 3,
+  "Filters": {
+    "MinRating": 4.0,
+    "MinReviews": 10,
+    "MaxReviews": 300,
+    "AllowHasWebsite": false
+  },
+  "Limits": {
+    "TargetValidLeads": 100,
+    "PreviewBatchSize": 5,
+    "MaxBudgetUsd": 0.80
+  }
+}

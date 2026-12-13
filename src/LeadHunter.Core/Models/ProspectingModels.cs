@@ -22,6 +22,8 @@ public sealed class PlaceCandidate
     public string? NationalPhoneNumber { get; init; }
     public string? WebsiteUri { get; init; }
     public string? GoogleMapsUri { get; init; }
+    public string? PrimaryType { get; init; }
+    public IReadOnlyList<string> Types { get; init; } = [];
     public string? ReviewsJson { get; init; }
 }
 
@@ -48,10 +50,33 @@ public sealed class WebEnrichmentResult
     public string? InstagramUrl { get; init; }
     public IReadOnlyList<string> DiscoveredMobilePhones { get; init; } = [];
     public IReadOnlyList<string> DiscoveredLandlines { get; init; } = [];
+    public string? Cnpj { get; init; }
     public string? SnippetsJson { get; init; }
     public int ResultsCount { get; init; }
     public int HttpStatusCode { get; init; }
     public decimal EstimatedCostUsd { get; init; }
+}
+
+public sealed class DirectPageEnrichmentResult
+{
+    public bool Succeeded { get; init; }
+    public string UrlFetched { get; init; } = string.Empty;
+    public string? InstagramHandle { get; init; }
+    public string? InstagramUrl { get; init; }
+    public IReadOnlyList<string> DiscoveredMobilePhones { get; init; } = [];
+    public IReadOnlyList<string> DiscoveredLandlines { get; init; } = [];
+    public string? Cnpj { get; init; }
+    public string? ExtractedTextSnippet { get; init; }
+}
+
+public sealed class CnpjLookupResult
+{
+    public bool Found { get; init; }
+    public string Cnpj { get; init; } = string.Empty;
+    public string? RazaoSocial { get; init; }
+    public string? NomeFantasia { get; init; }
+    public string? PrimaryOwnerName { get; init; }
+    public string? PrimaryOwnerQualification { get; init; }
 }
 
 public sealed class GeminiAnalysisResult
@@ -83,6 +108,7 @@ public sealed class ProspectingExecutionSummary
 {
     public string CampaignName { get; init; } = string.Empty;
     public string Mode { get; init; } = string.Empty;
+    public AnalysisMode AnalysisMode { get; init; } = AnalysisMode.Deterministic;
     public int TargetValidLeads { get; init; }
     public int ValidLeadsAdded { get; set; }
     public int ConfirmedMobileLeadsCount { get; set; }
@@ -91,12 +117,16 @@ public sealed class ProspectingExecutionSummary
     public int DiscardedByNicheCount { get; set; }
     public int SkippedDuplicates { get; set; }
     public int ApiCallsMade { get; set; }
+    public int DirectPageEnrichedCount { get; set; }
+    public int CnpjEnrichedCount { get; set; }
     public int SearchEnrichCallsMade { get; set; }
+    public int SearchCallsSavedByDirectEnrich { get; set; }
     public int EnrichedTier1Count { get; set; }
     public int EnrichedTier2Count { get; set; }
     public int PendingQuotaCount { get; set; }
     public int QuotaUsedToday { get; set; }
     public int QuotaDailyLimit { get; set; } = 95;
+    public int DeterministicAnalyzedCount { get; set; }
     public int GeminiAnalyzedCount { get; set; }
     public int TotalInputTokens { get; set; }
     public int TotalOutputTokens { get; set; }

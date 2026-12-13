@@ -9,4 +9,5 @@ public sealed class GooglePlacesOptions
     public string LanguageCode { get; set; } = "pt-BR";
     public string RegionCode { get; set; } = "BR";
     public decimal EstimatedCostPerRequestUsd { get; set; } = 0.040m;
+    public decimal EstimatedCostWithoutReviewsUsd { get; set; } = 0.035m;
 }

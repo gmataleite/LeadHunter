@@ -45,6 +45,7 @@ public sealed class GeminiLeadAnalyzer : IGeminiLeadAnalyzer
     }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ResolveApiKey());
+    public string ProviderName => "Gemini";
 
     public async Task<GeminiAnalysisResult> AnalyzeAsync(
         Lead lead,

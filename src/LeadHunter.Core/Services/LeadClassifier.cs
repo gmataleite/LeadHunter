@@ -14,7 +14,12 @@ public sealed class LeadClassifier
         "instagram.com",
         "wa.me",
         "whatsapp.com",
-        "linktr.ee"
+        "linktr.ee",
+        "bio.link",
+        "beacons.ai",
+        "campsite.bio",
+        "taplink.cc",
+        "linkbio.co"
     ];
 
     public LeadClassificationResult Classify(

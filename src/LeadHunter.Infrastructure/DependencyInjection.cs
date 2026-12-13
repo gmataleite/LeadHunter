@@ -1,6 +1,8 @@
 using LeadHunter.Core.Interfaces;
 using LeadHunter.Core.Services;
 using LeadHunter.Infrastructure.Configuration;
+using LeadHunter.Infrastructure.Enrichment;
+using LeadHunter.Infrastructure.Export;
 using LeadHunter.Infrastructure.Gemini;
 using LeadHunter.Infrastructure.GooglePlaces;
 using LeadHunter.Infrastructure.GoogleSearch;
@@ -104,7 +106,19 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(90);
         });
 
+        services.AddHttpClient<IDirectPageEnricher, DirectPageEnricher>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+
+        services.AddHttpClient<ICnpjEnricher, BrasilApiCnpjEnricher>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+
+        services.AddSingleton<DeterministicLeadAnalyzer>();
         services.AddSingleton<IGoogleSheetsExporter, GoogleSheetsExporter>();
+        services.AddSingleton<ICsvLeadExporter, CsvLeadExporter>();
 
         services.AddScoped<ILeadHunterRepository, LeadHunterRepository>();
         services.AddSingleton<ICampaignConfigLoader, JsonCampaignConfigLoader>();

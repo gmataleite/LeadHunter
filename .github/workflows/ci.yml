@@ -1,0 +1,136 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: Security & Secret Scanning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check for sensitive files and hardcoded secrets
+        run: |
+          # Bloqueia arquivos sensíveis rastreados no Git (ignorando .example e .template)
+          SENSITIVE_FILES=$(git ls-files | grep -iE '(\.env$|\.env\.|service-account.*\.json|secrets\.json|appsettings\..*\.local\.json|\.pem$|\.pfx$|\.key$|\.sqlite$|\.db$|\.db-shm$|\.db-wal$)' | grep -v -iE '(\.example$|\.template$)' || true)
+
+          if [ -n "$SENSITIVE_FILES" ]; then
+            echo "::error::Sensitive files detected in the repository!"
+            echo "$SENSITIVE_FILES"
+            echo "Remove these files from version control and add them to .gitignore."
+            exit 1
+          fi
+
+          # Bloqueia credenciais hardcoded (chaves Google, chaves privadas, service accounts e appsettings preenchidos)
+          HARDCODED_CREDS=$(git grep -n -I -E '(AIza[0-9A-Za-z\-_]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\"type\"\s*:\s*\"service_account\")' || true)
+          if [ -n "$HARDCODED_CREDS" ]; then
+            echo "::error::Hardcoded API keys or private credentials detected in tracked files!"
+            echo "$HARDCODED_CREDS"
+            exit 1
+          fi
+
+          APPSETTINGS_CREDS=$(git grep -n -iE '((Password|Pwd)\s*=\s*[^;"\s]+|\"(ApiKey|SearchEngineId)\"\s*:\s*\"[^\"]+\")' -- '**/appsettings*.json' 'appsettings*.json' || true)
+          if [ -n "$APPSETTINGS_CREDS" ]; then
+            echo "::error::Hardcoded credentials detected in appsettings files! Use .env or Environment Variables instead."
+            echo "$APPSETTINGS_CREDS"
+            exit 1
+          fi
+
+          echo "No sensitive files or hardcoded credentials detected."
+
+  build-and-test:
+    name: .NET 9 Build, Test & Smoke Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore dependencies
+        run: dotnet restore LeadHunter.sln
+
+      - name: Build
+        run: dotnet build LeadHunter.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test tests/LeadHunter.Tests/LeadHunter.Tests.csproj --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/test-results.trx'
+          if-no-files-found: ignore
+
+      - name: Smoke Test (CLI & EF Core SQLite Migrations)
+        env:
+          ConnectionStrings__DefaultConnection: Data Source=/tmp/leadhunter-ci.db
+        run: |
+          dotnet run --no-build --configuration Release --project src/LeadHunter.Cli -- --help
+          rm -f /tmp/leadhunter-ci.db
+
+      - name: Check NuGet package vulnerabilities
+        run: dotnet list LeadHunter.sln package --vulnerable --include-transitive
+
+  validate-assets:
+    name: Validate JSON Configs & PowerShell Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate JSON files
+        run: |
+          python3 -c '
+          import glob, json, sys
+          files = sorted(glob.glob("campaigns/*.json") + glob.glob("scripts/templates/*.json") + ["src/LeadHunter.Cli/appsettings.json"])
+          for f in files:
+              with open(f, "r", encoding="utf-8") as fp:
+                  json.load(fp)
+              print(f"OK: {f}")
+          '
+
+      - name: Validate PowerShell scripts syntax
+        shell: pwsh
+        run: |
+          $errors = @()
+          Get-ChildItem -Path scripts -Filter *.ps1 -Recurse | ForEach-Object {
+            $parseErrors = $null
+            $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) {
+              $errors += "$($_.FullName): $($parseErrors | Out-String)"
+            } else {
+              Write-Host "OK: $($_.FullName)"
+            }
+          }
+          if ($errors.Count -gt 0) {
+            Write-Error ($errors -join "`n")
+            exit 1
+          }

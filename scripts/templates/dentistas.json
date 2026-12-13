@@ -1,0 +1,85 @@
+{
+  "TemplateName": "dentistas",
+  "NicheDescription": "Clínicas odontológicas e dentistas independentes sem site próprio estruturado",
+  "QueryPatterns": [
+    "Dentista em {city}",
+    "Clínica odontológica em {city}",
+    "Consultório odontológico em {city}"
+  ],
+  "AnalysisMode": "Deterministic",
+  "IncludeReviews": true,
+  "AllowedPlaceTypes": [
+    "dentist",
+    "dental_clinic"
+  ],
+  "ExcludedPlaceTypes": [
+    "veterinary_care",
+    "hospital",
+    "university",
+    "school",
+    "pharmacy"
+  ],
+  "IncludeNicheKeywords": [
+    "odont",
+    "dentist",
+    "dental",
+    "implante",
+    "ortodont",
+    "endodont",
+    "sorriso",
+    "bucal",
+    "dente",
+    "clareamento",
+    "protese",
+    "canal"
+  ],
+  "ExcludeKeywords": [
+    "OdontoCompany",
+    "Sorridents",
+    "Ortobom",
+    "OrthoDontic",
+    "Oral Sin",
+    "Oral Unic",
+    "SUS",
+    "UBS",
+    "Posto de Saúde",
+    "Hospital",
+    "Universidade",
+    "Faculdade",
+    "Veterinár",
+    "Laboratório de Prótese"
+  ],
+  "ServiceKeywords": {
+    "clareamento": "Clareamento dental",
+    "implante": "Implante dentário",
+    "canal": "Tratamento de canal",
+    "limpeza": "Limpeza e profilaxia",
+    "profilaxia": "Limpeza e profilaxia",
+    "aparelho": "Ortodontia",
+    "ortodont": "Ortodontia",
+    "alinhador": "Alinhadores",
+    "invisalign": "Alinhadores",
+    "siso": "Extração de siso",
+    "extracao": "Extração",
+    "protese": "Prótese dentária",
+    "lente": "Lentes de contato",
+    "faceta": "Facetas dentárias",
+    "restauracao": "Restauração",
+    "harmonizacao": "Harmonização facial",
+    "botox": "Harmonização facial",
+    "odontopediat": "Odontopediatria",
+    "periodont": "Periodontia"
+  },
+  "MaxFranchiseBranches": 3,
+  "Filters": {
+    "MinRating": 4.0,
+    "MinReviews": 10,
+    "MaxReviews": 300,
+    "AllowHasWebsite": false
+  },
+  "Limits": {
+    "TargetValidLeads": 100,
+    "PreviewBatchSize": 5,
+    "MaxBudgetUsd": 0.80
+  }
+}
