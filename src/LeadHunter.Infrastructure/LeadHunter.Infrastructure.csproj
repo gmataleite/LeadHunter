@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Google.Apis.Drive.v3" Version="1.78.0.4327" />
+    <PackageReference Include="Google.Apis.Drive.v3" Version="1.79.0.4344" />
     <PackageReference Include="Google.Apis.Sheets.v4" Version="1.78.0.4330" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
