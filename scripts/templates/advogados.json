@@ -1,0 +1,77 @@
+{
+  "TemplateName": "advogados",
+  "NicheDescription": "Escritórios de advocacia e advogados independentes sem site próprio estruturado",
+  "QueryPatterns": [
+    "Advogado em {city}",
+    "Escritório de advocacia em {city}",
+    "Advogado trabalhista e previdenciário em {city}"
+  ],
+  "AnalysisMode": "Deterministic",
+  "IncludeReviews": true,
+  "AllowedPlaceTypes": [
+    "lawyer"
+  ],
+  "ExcludedPlaceTypes": [
+    "courthouse",
+    "local_government_office",
+    "university",
+    "school"
+  ],
+  "IncludeNicheKeywords": [
+    "advog",
+    "advocacia",
+    "juridic",
+    "direito",
+    "oab",
+    "previdenci",
+    "trabalhist",
+    "criminalist",
+    "civil",
+    "familia",
+    "tributar",
+    "imobiliari"
+  ],
+  "ExcludeKeywords": [
+    "Defensoria Pública",
+    "Fórum",
+    "Tribunal",
+    "Procon",
+    "OAB Subseção",
+    "Prefeitura",
+    "Ministério Público",
+    "Faculdade",
+    "Universidade",
+    "Cartório"
+  ],
+  "ServiceKeywords": {
+    "aposentadoria": "Aposentadoria",
+    "inss": "Direito previdenciário",
+    "previdenci": "Direito previdenciário",
+    "trabalhist": "Causa trabalhista",
+    "rescisao": "Direito trabalhista",
+    "divorcio": "Divórcio",
+    "pensao": "Pensão alimentícia",
+    "familia": "Direito de família",
+    "inventario": "Inventário",
+    "criminal": "Defesa criminal",
+    "consumidor": "Direito do consumidor",
+    "imobiliari": "Direito imobiliário",
+    "usucapiao": "Usucapião",
+    "contrato": "Contratos",
+    "processo": "Acompanhamento processual",
+    "indenizacao": "Indenização",
+    "audiencia": "Audiência"
+  },
+  "MaxFranchiseBranches": 3,
+  "Filters": {
+    "MinRating": 4.0,
+    "MinReviews": 5,
+    "MaxReviews": 300,
+    "AllowHasWebsite": false
+  },
+  "Limits": {
+    "TargetValidLeads": 100,
+    "PreviewBatchSize": 5,
+    "MaxBudgetUsd": 0.80
+  }
+}

@@ -82,10 +82,12 @@ public static class ConsoleRenderer
             .AddColumn();
 
         grid.AddRow("[bold]Campanha:[/]", Markup.Escape(summary.CampaignName));
-        grid.AddRow("[bold]Modo:[/]", $"[cyan]{summary.Mode}[/]");
+        grid.AddRow("[bold]Modo:[/]", $"[cyan]{summary.Mode}[/] (Análise: [bold green]{summary.AnalysisMode}[/])");
         grid.AddRow("[bold]Chamadas Places API:[/]", $"{summary.ApiCallsMade}");
+        grid.AddRow("[bold]Enriquecimento Grátis:[/]", $"DirectPage: {summary.DirectPageEnrichedCount} (Search economizadas: [green]{summary.SearchCallsSavedByDirectEnrich}[/]) | BrasilAPI CNPJ: {summary.CnpjEnrichedCount}");
         grid.AddRow("[bold]Chamadas Custom Search:[/]", $"{summary.SearchEnrichCallsMade} (Tier 1: {summary.EnrichedTier1Count} | Tier 2: {summary.EnrichedTier2Count})");
         grid.AddRow("[bold]Cota diária Search (UTC):[/]", $"{summary.QuotaUsedToday} / {summary.QuotaDailyLimit}");
+        grid.AddRow("[bold]Análises Locais ($0 IA):[/]", $"[green]{summary.DeterministicAnalyzedCount}[/]");
         grid.AddRow("[bold]Análises Gemini:[/]", $"{summary.GeminiAnalyzedCount} (Tokens: {summary.TotalInputTokens:N0} in / {summary.TotalOutputTokens:N0} out)");
         grid.AddRow("[bold]Custo da sessão:[/]", $"${summary.SessionSpentUsd:0.0000}");
         grid.AddRow("[bold]Custo acumulado / Teto:[/]", $"[{budgetColor}]${summary.TotalCampaignSpentUsd:0.0000}[/] / ${summary.MaxBudgetUsd:0.000} ({budgetRatio:0.0}%)");

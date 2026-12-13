@@ -25,3 +25,10 @@ public enum EnrichmentStatus
     Completed = 3,
     DiscardedByNiche = 4
 }
+
+public enum AnalysisMode
+{
+    Deterministic = 0,
+    Hybrid = 1,
+    Gemini = 2
+}

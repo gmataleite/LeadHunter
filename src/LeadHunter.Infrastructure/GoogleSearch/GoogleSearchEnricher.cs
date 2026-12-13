@@ -101,6 +101,7 @@ public sealed class GoogleSearchEnricher : IGoogleSearchEnricher
             InstagramUrl = extracted.InstagramUrl,
             DiscoveredMobilePhones = extracted.MobilePhones,
             DiscoveredLandlines = extracted.LandlinePhones,
+            Cnpj = extracted.Cnpj,
             SnippetsJson = snippetsJson,
             ResultsCount = items.Count,
             HttpStatusCode = (int)response.StatusCode,

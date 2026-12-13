@@ -9,8 +9,11 @@ namespace LeadHunter.Infrastructure.GooglePlaces;
 
 public sealed class GooglePlacesClient : IGooglePlacesClient
 {
-    public const string StrictFieldMask =
-        "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.businessStatus,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.reviews,nextPageToken";
+    public const string StrictFieldMaskWithReviews =
+        "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.businessStatus,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.primaryType,places.types,places.reviews,nextPageToken";
+
+    public const string StrictFieldMaskWithoutReviews =
+        "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.businessStatus,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.primaryType,places.types,nextPageToken";
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -30,9 +33,13 @@ public sealed class GooglePlacesClient : IGooglePlacesClient
 
     public decimal EstimatedCostPerRequestUsd => _options.EstimatedCostPerRequestUsd;
 
+    public decimal GetEstimatedCostPerRequestUsd(bool includeReviews) =>
+        includeReviews ? _options.EstimatedCostPerRequestUsd : _options.EstimatedCostWithoutReviewsUsd;
+
     public async Task<PlaceSearchResult> SearchTextAsync(
         string textQuery,
         string? pageToken = null,
+        bool includeReviews = true,
         CancellationToken cancellationToken = default)
     {
         var apiKey = ResolveApiKey();
@@ -56,7 +63,7 @@ public sealed class GooglePlacesClient : IGooglePlacesClient
         };
 
         request.Headers.Add("X-Goog-Api-Key", apiKey);
-        request.Headers.Add("X-Goog-FieldMask", StrictFieldMask);
+        request.Headers.Add("X-Goog-FieldMask", includeReviews ? StrictFieldMaskWithReviews : StrictFieldMaskWithoutReviews);
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
         var rawBody = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -92,6 +99,8 @@ public sealed class GooglePlacesClient : IGooglePlacesClient
                     NationalPhoneNumber = p.NationalPhoneNumber,
                     WebsiteUri = p.WebsiteUri,
                     GoogleMapsUri = p.GoogleMapsUri,
+                    PrimaryType = p.PrimaryType,
+                    Types = p.Types ?? [],
                     ReviewsJson = p.Reviews.ValueKind == JsonValueKind.Undefined || p.Reviews.ValueKind == JsonValueKind.Null
                         ? null
                         : p.Reviews.GetRawText()
@@ -104,7 +113,7 @@ public sealed class GooglePlacesClient : IGooglePlacesClient
             Places = candidates,
             NextPageToken = parsed?.NextPageToken,
             HttpStatusCode = (int)response.StatusCode,
-            EstimatedCostUsd = _options.EstimatedCostPerRequestUsd
+            EstimatedCostUsd = GetEstimatedCostPerRequestUsd(includeReviews)
         };
     }
 
@@ -143,6 +152,8 @@ public sealed class GooglePlacesClient : IGooglePlacesClient
         public string? NationalPhoneNumber { get; init; }
         public string? WebsiteUri { get; init; }
         public string? GoogleMapsUri { get; init; }
+        public string? PrimaryType { get; init; }
+        public List<string>? Types { get; init; }
         public JsonElement Reviews { get; init; }
     }
 

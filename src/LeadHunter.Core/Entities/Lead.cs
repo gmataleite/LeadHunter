@@ -24,6 +24,9 @@ public sealed class Lead
     public string? InstagramHandle { get; set; }
     public string? InstagramUrl { get; set; }
     public string? Cnpj { get; set; }
+    public string? CnpjOwnerName { get; set; }
+    public string? PrimaryType { get; set; }
+    public string? PlaceTypes { get; set; }
     public string? WebSnippetsJson { get; set; }
     public EnrichmentStatus EnrichmentStatus { get; set; } = EnrichmentStatus.Pending;
 

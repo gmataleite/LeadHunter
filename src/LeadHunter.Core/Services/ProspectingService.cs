@@ -17,7 +17,10 @@ public sealed class ProspectingService : IProspectingService
     private const string GoogleSearchQuotaService = "GoogleCustomSearch";
 
     private readonly IGooglePlacesClient _placesClient;
+    private readonly IDirectPageEnricher _directPageEnricher;
     private readonly IGoogleSearchEnricher _searchEnricher;
+    private readonly ICnpjEnricher _cnpjEnricher;
+    private readonly DeterministicLeadAnalyzer _deterministicAnalyzer;
     private readonly IGeminiLeadAnalyzer _geminiAnalyzer;
     private readonly IGoogleSheetsExporter _sheetsExporter;
     private readonly ILeadHunterRepository _repository;
@@ -25,14 +28,20 @@ public sealed class ProspectingService : IProspectingService
 
     public ProspectingService(
         IGooglePlacesClient placesClient,
+        IDirectPageEnricher directPageEnricher,
         IGoogleSearchEnricher searchEnricher,
+        ICnpjEnricher cnpjEnricher,
+        DeterministicLeadAnalyzer deterministicAnalyzer,
         IGeminiLeadAnalyzer geminiAnalyzer,
         IGoogleSheetsExporter sheetsExporter,
         ILeadHunterRepository repository,
         LeadClassifier classifier)
     {
         _placesClient = placesClient;
+        _directPageEnricher = directPageEnricher;
         _searchEnricher = searchEnricher;
+        _cnpjEnricher = cnpjEnricher;
+        _deterministicAnalyzer = deterministicAnalyzer;
         _geminiAnalyzer = geminiAnalyzer;
         _sheetsExporter = sheetsExporter;
         _repository = repository;
@@ -44,10 +53,12 @@ public sealed class ProspectingService : IProspectingService
         string configPath,
         bool isPreview,
         bool isResume,
+        AnalysisMode? analysisModeOverride = null,
         Action<string>? onStatusMessage = null,
         CancellationToken cancellationToken = default)
     {
         config.Validate();
+        var analysisMode = config.ResolveAnalysisMode(analysisModeOverride);
 
         var campaign = await _repository.GetOrCreateCampaignAsync(config, configPath, cancellationToken);
         campaign.Status = CampaignStatus.Running;
@@ -67,6 +78,7 @@ public sealed class ProspectingService : IProspectingService
         {
             CampaignName = config.CampaignName,
             Mode = isPreview ? "PREVIEW" : (isResume ? "RESUME" : "RUN"),
+            AnalysisMode = analysisMode,
             TargetValidLeads = config.Limits.TargetValidLeads,
             MaxBudgetUsd = config.Limits.MaxBudgetUsd,
             QuotaUsedToday = dailyQuota.QueriesUsed,
@@ -86,6 +98,7 @@ public sealed class ProspectingService : IProspectingService
                 await RunPreviewPipelineAsync(
                     campaign,
                     config,
+                    analysisMode,
                     dailyQuota,
                     summary,
                     sessionBranchCounts,
@@ -115,9 +128,10 @@ public sealed class ProspectingService : IProspectingService
                     onStatusMessage,
                     cancellationToken);
 
-                totalSpentUsd = await RunGeminiAnalysisPhaseAsync(
+                totalSpentUsd = await RunAnalysisPhaseAsync(
                     campaign,
                     config,
+                    analysisMode,
                     summary,
                     totalSpentUsd,
                     onStatusMessage,
@@ -166,6 +180,7 @@ public sealed class ProspectingService : IProspectingService
     private async Task RunPreviewPipelineAsync(
         Campaign campaign,
         CampaignConfig config,
+        AnalysisMode analysisMode,
         DailyQuotaUsage dailyQuota,
         ProspectingExecutionSummary summary,
         Dictionary<string, int> sessionBranchCounts,
@@ -202,7 +217,7 @@ public sealed class ProspectingService : IProspectingService
                 }
 
                 // Circuit Breaker de Orçamento
-                var nextEstimatedCost = _placesClient.EstimatedCostPerRequestUsd;
+                var nextEstimatedCost = _placesClient.GetEstimatedCostPerRequestUsd(config.IncludeReviews);
                 if (totalSpentUsd + nextEstimatedCost > config.Limits.MaxBudgetUsd)
                 {
                     summary.StoppedByBudgetCircuitBreaker = true;
@@ -214,7 +229,7 @@ public sealed class ProspectingService : IProspectingService
                 pageNumber++;
                 onStatusMessage?.Invoke($"[Places] Consultando '{query}' (página {pageNumber})...");
 
-                var searchResult = await _placesClient.SearchTextAsync(query, pageToken, cancellationToken);
+                var searchResult = await _placesClient.SearchTextAsync(query, pageToken, config.IncludeReviews, cancellationToken);
 
                 await LogApiCostAsync(
                     campaign.Id,
@@ -279,6 +294,7 @@ public sealed class ProspectingService : IProspectingService
                         campaign,
                         lead,
                         config,
+                        analysisMode,
                         summary,
                         totalSpentUsd,
                         onStatusMessage,
@@ -347,7 +363,7 @@ public sealed class ProspectingService : IProspectingService
                     break;
                 }
 
-                var nextEstimatedCost = _placesClient.EstimatedCostPerRequestUsd;
+                var nextEstimatedCost = _placesClient.GetEstimatedCostPerRequestUsd(config.IncludeReviews);
                 if (totalSpentUsd + nextEstimatedCost > config.Limits.MaxBudgetUsd)
                 {
                     summary.StoppedByBudgetCircuitBreaker = true;
@@ -359,7 +375,7 @@ public sealed class ProspectingService : IProspectingService
                 pageNumber++;
                 onStatusMessage?.Invoke($"[Places] Consultando '{query}' (página {pageNumber})...");
 
-                var searchResult = await _placesClient.SearchTextAsync(query, pageToken, cancellationToken);
+                var searchResult = await _placesClient.SearchTextAsync(query, pageToken, config.IncludeReviews, cancellationToken);
 
                 await LogApiCostAsync(
                     campaign.Id,
@@ -496,6 +512,8 @@ public sealed class ProspectingService : IProspectingService
                     InstagramUrl = igUrl,
                     WebsiteUri = place.WebsiteUri,
                     GoogleMapsUri = place.GoogleMapsUri,
+                    PrimaryType = place.PrimaryType,
+                    PlaceTypes = place.Types.Count > 0 ? string.Join(',', place.Types) : null,
                     ReviewsJson = place.ReviewsJson,
                     Tier = classification.Tier.Value,
                     EnrichmentStatus = EnrichmentStatus.Pending,
@@ -557,21 +575,28 @@ public sealed class ProspectingService : IProspectingService
             .Where(l => l.Tier == LeadTier.Tier1HighPriority)
             .ToList();
 
-        // 2. Then Tier 2 leads with Instagram on Maps but no confirmed mobile phone
-        var tier2InstaNoMobile = pendingLeads
+        // 2. Then Tier 2 leads with bio/social link on Maps (or no confirmed mobile phone)
+        var tier2SocialNoMobile = pendingLeads
             .Where(l => l.Tier == LeadTier.Tier2MediumPriority
                         && string.IsNullOrWhiteSpace(l.PrimaryPhone)
-                        && WebDataExtractor.IsInstagramUrl(l.WebsiteUri))
+                        && (WebDataExtractor.IsInstagramUrl(l.WebsiteUri)
+                            || WebDataExtractor.IsLinkInBioOrFetchableUrl(l.WebsiteUri)))
             .ToList();
 
         // 3. Other leads that already have mobile or do not require Google Custom Search
         var noSearchNeeded = pendingLeads
             .Except(tier1Leads)
-            .Except(tier2InstaNoMobile)
+            .Except(tier2SocialNoMobile)
             .ToList();
 
         foreach (var lead in noSearchNeeded)
         {
+            if (cancellationToken.IsCancellationRequested) break;
+
+            // Even if no Google Custom Search is needed, try free DirectPageEnricher for Linktree/bio/site
+            await TryDirectPageEnrichAsync(lead, summary, onStatusMessage, cancellationToken);
+            await TryCnpjEnrichAsync(lead, summary, onStatusMessage, cancellationToken);
+
             lead.EnrichmentStatus = EnrichmentStatus.Enriched;
             lead.UpdatedAtUtc = DateTime.UtcNow;
             await _repository.UpdateLeadAsync(lead, cancellationToken);
@@ -580,12 +605,6 @@ public sealed class ProspectingService : IProspectingService
         if (noSearchNeeded.Count > 0)
         {
             await _repository.SaveChangesAsync(cancellationToken);
-        }
-
-        if (!_searchEnricher.IsConfigured)
-        {
-            onStatusMessage?.Invoke("[Search] Google Custom Search não configurado (GOOGLE_SEARCH_API_KEY / GOOGLE_SEARCH_ENGINE_ID). Pulando enriquecimento web.");
-            return totalSpentUsd;
         }
 
         // Execute Tier 1 completely before touching Tier 2
@@ -603,8 +622,8 @@ public sealed class ProspectingService : IProspectingService
                 cancellationToken);
         }
 
-        // Only process Tier 2 Instagram-only leads if daily quota is still available (< 95)
-        foreach (var lead in tier2InstaNoMobile)
+        // Only process Tier 2 social/bio leads if daily quota is still available (< 95) or resolvable directly
+        foreach (var lead in tier2SocialNoMobile)
         {
             if (cancellationToken.IsCancellationRequested) break;
 
@@ -630,13 +649,23 @@ public sealed class ProspectingService : IProspectingService
         Action<string>? onStatusMessage,
         CancellationToken cancellationToken)
     {
-        var needsTier1Search = lead.Tier == LeadTier.Tier1HighPriority;
+        // Step A (FREE): Try direct HTTP fetch on Linktree / bio.link / website before spending Custom Search quota
+        await TryDirectPageEnrichAsync(lead, summary, onStatusMessage, cancellationToken);
+
+        var needsTier1Search = lead.Tier == LeadTier.Tier1HighPriority
+                               && (string.IsNullOrWhiteSpace(lead.PrimaryPhone) || string.IsNullOrWhiteSpace(lead.InstagramHandle));
         var needsTier2Search = lead.Tier == LeadTier.Tier2MediumPriority
                                && string.IsNullOrWhiteSpace(lead.PrimaryPhone)
                                && WebDataExtractor.IsInstagramUrl(lead.WebsiteUri);
 
         if (!needsTier1Search && !needsTier2Search)
         {
+            if (lead.Tier == LeadTier.Tier1HighPriority || lead.Tier == LeadTier.Tier2MediumPriority)
+            {
+                summary.SearchCallsSavedByDirectEnrich++;
+            }
+
+            await TryCnpjEnrichAsync(lead, summary, onStatusMessage, cancellationToken);
             lead.EnrichmentStatus = EnrichmentStatus.Enriched;
             lead.UpdatedAtUtc = DateTime.UtcNow;
             await _repository.UpdateLeadAsync(lead, cancellationToken);
@@ -646,6 +675,11 @@ public sealed class ProspectingService : IProspectingService
 
         if (!_searchEnricher.IsConfigured)
         {
+            await TryCnpjEnrichAsync(lead, summary, onStatusMessage, cancellationToken);
+            lead.EnrichmentStatus = EnrichmentStatus.Enriched;
+            lead.UpdatedAtUtc = DateTime.UtcNow;
+            await _repository.UpdateLeadAsync(lead, cancellationToken);
+            await _repository.SaveChangesAsync(cancellationToken);
             return totalSpentUsd;
         }
 
@@ -704,7 +738,12 @@ public sealed class ProspectingService : IProspectingService
         lead.MobilePhone ??= primaryPhone;
         lead.InstagramHandle ??= result.InstagramHandle;
         lead.InstagramUrl ??= result.InstagramUrl;
-        lead.WebSnippetsJson = result.SnippetsJson;
+        lead.Cnpj ??= result.Cnpj;
+        lead.WebSnippetsJson = MergeSnippets(lead.WebSnippetsJson, result.SnippetsJson);
+
+        // Step B (FREE): If CNPJ was found, fetch QSA owner from BrasilAPI
+        await TryCnpjEnrichAsync(lead, summary, onStatusMessage, cancellationToken);
+
         lead.EnrichmentStatus = EnrichmentStatus.Enriched;
         lead.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -714,9 +753,80 @@ public sealed class ProspectingService : IProspectingService
         return totalSpentUsd;
     }
 
-    private async Task<decimal> RunGeminiAnalysisPhaseAsync(
+    private async Task TryDirectPageEnrichAsync(
+        Lead lead,
+        ProspectingExecutionSummary summary,
+        Action<string>? onStatusMessage,
+        CancellationToken cancellationToken)
+    {
+        if (!WebDataExtractor.IsLinkInBioOrFetchableUrl(lead.WebsiteUri))
+        {
+            return;
+        }
+
+        onStatusMessage?.Invoke($"[DirectPage] Lendo página gratuita de '{lead.DisplayName}'...");
+        var direct = await _directPageEnricher.EnrichFromUrlAsync(lead.WebsiteUri!, cancellationToken);
+        if (!direct.Succeeded)
+        {
+            return;
+        }
+
+        var (primaryPhone, secondaryPhone) = WebDataExtractor.ComposePhones(
+            lead.PrimaryPhone ?? lead.MobilePhone,
+            lead.LandlinePhone,
+            direct.DiscoveredMobilePhones,
+            direct.DiscoveredLandlines);
+
+        lead.PrimaryPhone = primaryPhone;
+        lead.SecondaryPhone = secondaryPhone;
+        lead.MobilePhone ??= primaryPhone;
+        lead.InstagramHandle ??= direct.InstagramHandle;
+        lead.InstagramUrl ??= direct.InstagramUrl;
+        lead.Cnpj ??= direct.Cnpj;
+
+        if (!string.IsNullOrWhiteSpace(direct.ExtractedTextSnippet))
+        {
+            lead.WebSnippetsJson = MergeSnippets(lead.WebSnippetsJson, direct.ExtractedTextSnippet);
+        }
+
+        summary.DirectPageEnrichedCount++;
+    }
+
+    private async Task TryCnpjEnrichAsync(
+        Lead lead,
+        ProspectingExecutionSummary summary,
+        Action<string>? onStatusMessage,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(lead.Cnpj) || !string.IsNullOrWhiteSpace(lead.CnpjOwnerName))
+        {
+            return;
+        }
+
+        onStatusMessage?.Invoke($"[BrasilAPI] Consultando CNPJ {lead.Cnpj} (QSA gratuito)...");
+        var lookup = await _cnpjEnricher.LookupAsync(lead.Cnpj, cancellationToken);
+        if (lookup.Found && !string.IsNullOrWhiteSpace(lookup.PrimaryOwnerName))
+        {
+            lead.CnpjOwnerName = lookup.PrimaryOwnerName;
+            summary.CnpjEnrichedCount++;
+        }
+    }
+
+    private static string? MergeSnippets(string? existing, string? incoming)
+    {
+        if (string.IsNullOrWhiteSpace(incoming))
+            return existing;
+        if (string.IsNullOrWhiteSpace(existing))
+            return incoming;
+        if (existing.Contains(incoming, StringComparison.Ordinal))
+            return existing;
+        return $"{existing}\n{incoming}";
+    }
+
+    private async Task<decimal> RunAnalysisPhaseAsync(
         Campaign campaign,
         CampaignConfig config,
+        AnalysisMode analysisMode,
         ProspectingExecutionSummary summary,
         decimal totalSpentUsd,
         Action<string>? onStatusMessage,
@@ -728,16 +838,10 @@ public sealed class ProspectingService : IProspectingService
             return totalSpentUsd;
         }
 
-        if (!_geminiAnalyzer.IsConfigured)
+        if (analysisMode == AnalysisMode.Gemini && !_geminiAnalyzer.IsConfigured)
         {
-            onStatusMessage?.Invoke("[Gemini] GEMINI_API_KEY não configurada. Pulando análise inteligente.");
-            foreach (var lead in pendingAnalysis)
-            {
-                summary.ProcessedLeads.Add(lead);
-                if (!string.IsNullOrWhiteSpace(lead.PrimaryPhone))
-                    summary.ConfirmedMobileLeadsCount++;
-            }
-            return totalSpentUsd;
+            onStatusMessage?.Invoke("[Gemini] GEMINI_API_KEY não configurada. Alternando para análise determinística local ($0).");
+            analysisMode = AnalysisMode.Deterministic;
         }
 
         foreach (var lead in pendingAnalysis)
@@ -748,6 +852,7 @@ public sealed class ProspectingService : IProspectingService
                 campaign,
                 lead,
                 config,
+                analysisMode,
                 summary,
                 totalSpentUsd,
                 onStatusMessage,
@@ -770,39 +875,65 @@ public sealed class ProspectingService : IProspectingService
         Campaign campaign,
         Lead lead,
         CampaignConfig config,
+        AnalysisMode analysisMode,
         ProspectingExecutionSummary summary,
         decimal totalSpentUsd,
         Action<string>? onStatusMessage,
         CancellationToken cancellationToken)
     {
-        if (!_geminiAnalyzer.IsConfigured)
+        GeminiAnalysisResult analysis;
+        bool usedGemini = false;
+
+        if (analysisMode == AnalysisMode.Gemini && _geminiAnalyzer.IsConfigured)
         {
-            return totalSpentUsd;
+            onStatusMessage?.Invoke($"[Gemini] Analisando '{lead.DisplayName}'...");
+            analysis = await _geminiAnalyzer.AnalyzeAsync(lead, config, cancellationToken);
+            usedGemini = true;
+        }
+        else
+        {
+            onStatusMessage?.Invoke($"[Local $0] Analisando '{lead.DisplayName}'...");
+            analysis = await _deterministicAnalyzer.AnalyzeAsync(lead, config, cancellationToken);
+            summary.DeterministicAnalyzedCount++;
+
+            // Hybrid mode: only escalate to Gemini when lead is in-niche, owner is still unknown,
+            // and there is unstructured text/reviews that an LLM might still parse.
+            var shouldEscalateToGemini = analysisMode == AnalysisMode.Hybrid
+                                         && _geminiAnalyzer.IsConfigured
+                                         && analysis.IsTargetNiche
+                                         && string.IsNullOrWhiteSpace(analysis.OwnerName)
+                                         && (!string.IsNullOrWhiteSpace(lead.WebSnippetsJson) || !string.IsNullOrWhiteSpace(lead.ReviewsJson));
+
+            if (shouldEscalateToGemini)
+            {
+                onStatusMessage?.Invoke($"[Hybrid->Gemini] Refinando '{lead.DisplayName}'...");
+                analysis = await _geminiAnalyzer.AnalyzeAsync(lead, config, cancellationToken);
+                usedGemini = true;
+            }
         }
 
-        onStatusMessage?.Invoke($"[Gemini] Analisando '{lead.DisplayName}'...");
+        if (usedGemini)
+        {
+            await LogApiCostAsync(
+                campaign.Id,
+                "Gemini",
+                $"{analysis.ModelName}:generateContent",
+                lead.DisplayName,
+                1,
+                1,
+                analysis.EstimatedCostUsd,
+                analysis.HttpStatusCode,
+                analysis.InputTokens,
+                analysis.OutputTokens,
+                analysis.TotalTokens,
+                cancellationToken);
 
-        var analysis = await _geminiAnalyzer.AnalyzeAsync(lead, config, cancellationToken);
-
-        await LogApiCostAsync(
-            campaign.Id,
-            "Gemini",
-            $"{analysis.ModelName}:generateContent",
-            lead.DisplayName,
-            1,
-            1,
-            analysis.EstimatedCostUsd,
-            analysis.HttpStatusCode,
-            analysis.InputTokens,
-            analysis.OutputTokens,
-            analysis.TotalTokens,
-            cancellationToken);
-
-        totalSpentUsd += analysis.EstimatedCostUsd;
-        summary.SessionSpentUsd += analysis.EstimatedCostUsd;
-        summary.GeminiAnalyzedCount++;
-        summary.TotalInputTokens += analysis.InputTokens;
-        summary.TotalOutputTokens += analysis.OutputTokens;
+            totalSpentUsd += analysis.EstimatedCostUsd;
+            summary.SessionSpentUsd += analysis.EstimatedCostUsd;
+            summary.GeminiAnalyzedCount++;
+            summary.TotalInputTokens += analysis.InputTokens;
+            summary.TotalOutputTokens += analysis.OutputTokens;
+        }
 
         lead.IsTargetNiche = analysis.IsTargetNiche;
         lead.OwnerName = analysis.OwnerName;
@@ -819,7 +950,9 @@ public sealed class ProspectingService : IProspectingService
             summary.DiscardedByNicheCount++;
             summary.DiscardedCount++;
 
-            const string nicheReason = "Fora do nicho da campanha (Gemini)";
+            var nicheReason = usedGemini
+                ? "Fora do nicho da campanha (Gemini)"
+                : "Fora do nicho da campanha (Local)";
             summary.DiscardBreakdown[nicheReason] = summary.DiscardBreakdown.GetValueOrDefault(nicheReason) + 1;
 
             await _repository.AddDiscardedLeadAsync(new DiscardedLead

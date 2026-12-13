@@ -91,18 +91,47 @@ GOOGLE_SHEETS_SPREADSHEET_ID=
 Na raiz do repositório:
 
 ```powershell
-# 1. Preview: processa até fechar PreviewBatchSize leads válidos com celular confirmado,
-#    exporta para o Google Sheets e exibe projeção de custo para TargetValidLeads
+# 1. Preview (modo 100% determinístico / $0 IA por padrão):
 dotnet run --project src/LeadHunter.Cli -- preview --config campaigns/dentistas-abc.json
 
-# 2. Run: executa coleta completa, enriquecimento (Tier 1 -> Tier 2), análise Gemini e exportação
+# 2. Run: executa coleta completa, enriquecimento gratuito (DirectPage + BrasilAPI + Custom Search), análise local e exportação
 dotnet run --project src/LeadHunter.Cli -- run --config campaigns/dentistas-abc.json
+
+#    Opcional: usar modo híbrido ou Gemini explícito se desejar:
+dotnet run --project src/LeadHunter.Cli -- run --config campaigns/dentistas-abc.json --analysis-mode hybrid
 
 # 3. Resume: retoma queries pendentes e leads marcados como PendingQuota sem repetir gastos
 dotnet run --project src/LeadHunter.Cli -- resume --campaign dentistas-abc
 
 # 4. Status: exibe painel consolidado de leads, donos, exportações, descartes e custos
 dotnet run --project src/LeadHunter.Cli -- status
+
+# 5. Exportar CSV local (UTF-8 com BOM, compatível com Excel):
+dotnet run --project src/LeadHunter.Cli -- export-csv --campaign dentistas-abc
+```
+
+---
+
+## Automação por Scripts PowerShell (Sem Agentes de IA)
+
+Templates prontos em `scripts/templates/`: `dentistas`, `advogados`, `imobiliarias`, `academias` (musculação, pilates, crossfit e lutas).
+
+```powershell
+# 1. Criar nova campanha automaticamente a partir de um template + cidades
+.\scripts\new-campaign.ps1 -Name "advogados-abc" -Template "advogados" -Cities "Santo André SP","São Bernardo do Campo SP","Mauá SP"
+
+# 2. Rodar preview ou campanha completa ($0 IA) salvando log em logs/ e exportando CSV
+.\scripts\run-campaign.ps1 -Config "campaigns/advogados-abc.json" -Mode preview
+.\scripts\run-campaign.ps1 -Config "campaigns/advogados-abc.json" -Mode run -ExportCsv
+
+# 3. Retomar todas as campanhas pendentes/pausadas por cota em lote
+.\scripts\resume-all.ps1 -ExportCsv
+
+# 4. Exportar CSV de uma campanha específica
+.\scripts\export-csv.ps1 -Campaign "dentistas-abc"
+
+# 5. Agendar retomada automática diária no Agendador de Tarefas do Windows (08:00)
+.\scripts\setup-schedule.ps1 -Time "08:00" -ExportCsv
 ```
 
 ---

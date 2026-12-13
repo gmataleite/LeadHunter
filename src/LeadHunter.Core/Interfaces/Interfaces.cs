@@ -1,5 +1,6 @@
 using LeadHunter.Core.Configuration;
 using LeadHunter.Core.Entities;
+using LeadHunter.Core.Enums;
 using LeadHunter.Core.Models;
 
 namespace LeadHunter.Core.Interfaces;
@@ -7,10 +8,26 @@ namespace LeadHunter.Core.Interfaces;
 public interface IGooglePlacesClient
 {
     decimal EstimatedCostPerRequestUsd { get; }
+    decimal GetEstimatedCostPerRequestUsd(bool includeReviews);
 
     Task<PlaceSearchResult> SearchTextAsync(
         string textQuery,
         string? pageToken = null,
+        bool includeReviews = true,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IDirectPageEnricher
+{
+    Task<DirectPageEnrichmentResult> EnrichFromUrlAsync(
+        string url,
+        CancellationToken cancellationToken = default);
+}
+
+public interface ICnpjEnricher
+{
+    Task<CnpjLookupResult> LookupAsync(
+        string cnpj,
         CancellationToken cancellationToken = default);
 }
 
@@ -25,13 +42,26 @@ public interface IGoogleSearchEnricher
         CancellationToken cancellationToken = default);
 }
 
-public interface IGeminiLeadAnalyzer
+public interface ILeadAnalyzer
 {
     bool IsConfigured { get; }
+    string ProviderName { get; }
 
     Task<GeminiAnalysisResult> AnalyzeAsync(
         Lead lead,
         CampaignConfig config,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IGeminiLeadAnalyzer : ILeadAnalyzer
+{
+}
+
+public interface ICsvLeadExporter
+{
+    Task<int> ExportAsync(
+        IReadOnlyList<Lead> leads,
+        string outputPath,
         CancellationToken cancellationToken = default);
 }
 
@@ -64,6 +94,8 @@ public interface ILeadHunterRepository
     Task<IReadOnlyList<Lead>> GetLeadsPendingEnrichmentAsync(int campaignId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Lead>> GetLeadsPendingAnalysisAsync(int campaignId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Lead>> GetLeadsReadyForExportAsync(int campaignId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Lead>> GetAllValidLeadsWithMobileAsync(int campaignId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Campaign>> GetPendingCampaignsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Lead>> GetLeadsPendingQuotaAsync(int campaignId, CancellationToken cancellationToken = default);
     Task<HashSet<string>> GetExportedPrimaryPhonesAsync(CancellationToken cancellationToken = default);
     Task MarkLeadsAsExportedAsync(IEnumerable<Lead> leads, DateTime exportedAtUtc, CancellationToken cancellationToken = default);
@@ -93,6 +125,7 @@ public interface IProspectingService
         string configPath,
         bool isPreview,
         bool isResume,
+        AnalysisMode? analysisModeOverride = null,
         Action<string>? onStatusMessage = null,
         CancellationToken cancellationToken = default);
 }

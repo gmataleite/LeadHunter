@@ -52,6 +52,9 @@ public sealed class LeadHunterDbContext : DbContext
             entity.Property(l => l.InstagramHandle).HasMaxLength(100);
             entity.Property(l => l.InstagramUrl).HasMaxLength(500);
             entity.Property(l => l.Cnpj).HasMaxLength(32);
+            entity.Property(l => l.CnpjOwnerName).HasMaxLength(200);
+            entity.Property(l => l.PrimaryType).HasMaxLength(100);
+            entity.Property(l => l.PlaceTypes).HasMaxLength(1000);
             entity.Property(l => l.OwnerName).HasMaxLength(200);
             entity.Property(l => l.OwnerConfidence).HasMaxLength(32);
             entity.Property(l => l.OwnerSource).HasMaxLength(200);
